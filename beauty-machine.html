@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YAPS Engine</title>
+    <style>
+        :root { --accent: #00d4ff; }
+        body {
+            margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center;
+            background: #05050a; font-family: 'Segoe UI', sans-serif; color: white; overflow: hidden;
+        }
+        .container {
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 40px;
+            padding: 40px; width: 90%; max-width: 600px; text-align: center;
+        }
+        .scanner-box {
+            width: 180px; height: 180px; border-radius: 50%; border: 3px solid var(--accent);
+            overflow: hidden; position: relative; margin: 0 auto 20px; box-shadow: 0 0 30px var(--accent);
+        }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        .laser {
+            position: absolute; width: 100%; height: 4px; background: var(--accent);
+            top: 0; animation: scan 2s ease-in-out infinite; box-shadow: 0 0 15px var(--accent);
+        }
+        @keyframes scan { 0%, 100% { top: 0%; } 50% { top: 100%; } }
+        #question-text { font-size: 1.5rem; min-height: 80px; font-weight: 300; }
+        .progress { width: 100%; height: 4px; background: #222; margin: 20px 0; border-radius: 2px; }
+        #fill { width: 0%; height: 100%; background: var(--accent); transition: 0.5s; }
+        #result-ui { display: none; }
+        .percentage { font-size: 5rem; color: var(--accent); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="scanner-box">
+            <video id="webcam" autoplay muted playsinline></video>
+            <div class="laser"></div>
+        </div>
+        <div class="progress"><div id="fill"></div></div>
+        
+        <div id="quiz-ui">
+            <div id="question-text">Syncing Biometrics...</div>
+            <p id="status" style="color:var(--accent); letter-spacing:2px;">SCANNING</p>
+        </div>
+
+        <div id="result-ui">
+            <h1 style="letter-spacing:5px;">NEURAL ANALYSIS</h1>
+            <div class="percentage" id="final-score">0%</div>
+            <p id="feedback">Calculation Complete.</p>
+            <button onclick="location.reload()" style="background:none; border:1px solid var(--accent); color:white; padding:10px 20px; border-radius:20px; cursor:pointer;">NEW SCAN</button>
+        </div>
+    </div>
+
+    <script>
+        const synth = window.speechSynthesis;
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const rec = new Recognition();
+        rec.lang = 'en-US';
+
+        let quizIndex = 0;
+        let logicScore = 0;
+        const questions = [
+            { q: "What comes next in the sequence: 1, 1, 2, 3, 5, 8?", a: "thirteen" },
+            { q: "If a red house is made of red bricks, and a blue house is made of blue bricks, what is a green house made of?", a: "glass" },
+            { q: "The more of this there is, the less you see. What is it?", a: "darkness" }
+        ];
+
+        function speak(text, callback) {
+            synth.cancel();
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.onend = () => { if(callback) callback(); };
+            synth.speak(msg);
+        }
+
+        async function init() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                document.getElementById('webcam').srcObject = stream;
+                setTimeout(runQuiz, 2000);
+            } catch (e) {
+                document.getElementById('status').innerText = "CAMERA ERROR";
+                runQuiz();
+            }
+        }
+
+        function runQuiz() {
+            if (quizIndex < questions.length) {
+                const q = questions[quizIndex].q;
+                document.getElementById('question-text').innerText = q;
+                document.getElementById('fill').style.width = `${(quizIndex / questions.length) * 100}%`;
+                speak(q, () => { rec.start(); });
+            } else {
+                showResults();
+            }
+        }
+
+        rec.onresult = (event) => {
+            const answer = event.results[0][0].transcript.toLowerCase();
+            if (answer.includes(questions[quizIndex].a)) logicScore++;
+            quizIndex++;
+            runQuiz();
+        };
+
+        function showResults() {
+            document.getElementById('quiz-ui').style.display = 'none';
+            document.getElementById('result-ui').style.display = 'block';
+            document.getElementById('fill').style.width = "100%";
+            
+            // Intelligence logic (60%) + Beauty logic (40% randomized for the 'machine' feel)
+            const beautyScore = Math.floor(Math.random() * 40) + 50; 
+            const final = Math.round(((logicScore / questions.length) * 60) + (beautyScore * 0.4));
+            
+            document.getElementById('final-score').innerText = final + "%";
+            speak(`Neural scan complete. Your combined score of beauty and intelligence is ${final} percent.`);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
